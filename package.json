@@ -1,0 +1,12 @@
+{
+  "name": "bharatsearch",
+  "version": "1.0.0",
+  "description": "Zero-cost static Indic search demo: English, Hindi (Devanagari) and Hinglish queries over a fictional Indian e-commerce catalogue, using transliteration normalisation, dictionaries and fuzzy matching in the browser.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
