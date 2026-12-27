@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BharatSearch — search that understands Hinglish</title>
+  <meta name="description" content="A zero-cost static demo of Indic search: English, Hindi (Devanagari) and Hinglish queries over a fictional Indian e-commerce catalogue, using transliteration normalisation, dictionaries and fuzzy matching — entirely in your browser.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to search</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="7" fill="#121a2a"/><circle cx="14" cy="14" r="7" fill="none" stroke="#ff9933" stroke-width="3"/><path d="M19.5 19.5 L26 26" stroke="#38d9a9" stroke-width="3" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <p class="brand-name">BharatSearch</p>
+          <p class="brand-sub">Indic transliteration &amp; search NLP</p>
+        </div>
+      </div>
+      <nav aria-label="Project links">
+        <a href="https://github.com/KushRJ/bharatsearch">GitHub</a>
+        <a href="https://kushrj.github.io">Portfolio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">Search that understands <span class="grad">“lal jute chahiye”.</span></h1>
+      <p class="lede">
+        Most Indian shoppers don't search in textbook English — they mix Hindi, Hinglish and
+        Devanagari, with typos and price limits baked in: <em>“sasta phone”</em>,
+        <span lang="hi">“लाल जूते”</span>, <em>“mobail 10000 ke neeche”</em>. BharatSearch parses
+        all of that over a fictional 40-product catalogue plus help articles, and shows exactly
+        why each result matched. It distils production Indic transliteration/search work
+        (92% transliteration accuracy, +22% regional search success) into a zero-cost static page.
+      </p>
+      <p class="badges">
+        <span class="badge badge-accent">Transliteration + dictionary + fuzzy matching — no LLM, no embeddings</span>
+        <span class="badge">Everything runs in your browser — queries never leave this tab</span>
+        <span class="badge">No build step · vanilla JS</span>
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="search-heading">
+      <h2 id="search-heading">1 · Search the catalogue</h2>
+      <form id="search-form" novalidate>
+        <label for="query">Search in English, <span lang="hi">हिन्दी</span> or Hinglish</label>
+        <div class="search-row">
+          <input type="search" id="query" name="query" autocomplete="off" spellcheck="false"
+                 placeholder="Try: lal jute chahiye · लाल जूते · sneekers under 2000"
+                 aria-describedby="query-hint">
+          <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+        <p id="query-hint" class="hint">
+          Price intents work too: “kurta under 1000”, “2000 ke neeche”, “below ₹1,500”, “above 5000”.
+          Typos are forgiven: “sneekers”, “shose”, “mobail”.
+        </p>
+      </form>
+
+      <div class="chips" role="group" aria-label="Example queries">
+        <span class="chips-label">Try:</span>
+        <span id="example-chips"></span>
+      </div>
+
+      <p id="error-box" class="error" role="alert" hidden></p>
+
+      <div id="intent-summary" class="intent" aria-live="polite"></div>
+      <p id="results-status" class="muted" role="status"></p>
+      <div id="results" class="results-grid"></div>
+      <div id="empty-state" class="empty" hidden></div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="log-heading">
+        <h2 id="log-heading">2 · Query log (this session)</h2>
+        <p class="muted">Every search you run here, with its detected language. Stored only in
+        page memory — refresh and it's gone.</p>
+        <div id="lang-distribution" aria-live="polite"></div>
+        <ol id="query-log" class="query-log"></ol>
+        <p id="log-empty" class="empty">No queries yet — run a search above.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="eval-heading">
+        <div class="panel-head">
+          <h2 id="eval-heading">3 · Evaluation</h2>
+          <button type="button" id="run-eval" class="btn">Re-run evaluation</button>
+        </div>
+        <p class="muted">A labelled set of 20 queries (English / Hindi / Hinglish / typo / price)
+        with expected results. Hit-rate@3 = queries with a relevant result in the top 3;
+        precision@3 = relevant share of the top 3 shown.</p>
+        <div id="eval-metrics" class="kpi-grid" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="eval-table-heading">
+      <h2 id="eval-table-heading">Per-query evaluation results</h2>
+      <div class="table-scroll">
+        <table id="eval-table">
+          <caption class="sr-only">Pass/fail and precision for each labelled evaluation query</caption>
+          <thead>
+            <tr><th scope="col">Query</th><th scope="col">Expected</th><th scope="col">Top 3</th><th scope="col">Precision@3</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel method" aria-labelledby="method-heading">
+      <h2 id="method-heading">How it works — honestly</h2>
+      <div class="method-grid">
+        <div>
+          <h3>What this is</h3>
+          <p>Transliteration normalisation (Devanagari word dictionary + character fallback),
+          a hand-built Hinglish synonym dictionary (<em>lal→red, jute→shoes, kapde→clothing</em>),
+          English + Hinglish stopword removal, edit-distance fuzzy matching for typos, domain
+          expansion (<em>sneakers↔shoes↔footwear, mobile↔phone</em>) and rule-based intent parsing
+          for price, colour, category and cheap/premium sorting. Ranking is a transparent
+          weighted score — every result card lists its reasons.</p>
+        </div>
+        <div>
+          <h3>What this is not</h3>
+          <p>There is no LLM, no embeddings model and no learned ranking behind this page, and the
+          catalogue, brands and policies are fictional. Dictionaries cover common catalogue terms,
+          not the full richness of Hindi or other Indic languages — unseen words fall back to
+          approximate character transliteration plus fuzzy matching.</p>
+        </div>
+        <div>
+          <h3>Privacy</h3>
+          <p>Search, language detection, the query log and the evaluation all run locally in
+          vanilla JavaScript. Nothing is sent over the network, stored, or tracked. Refreshing
+          the page forgets your queries.</p>
+        </div>
+        <div>
+          <h3>Production upgrade path</h3>
+          <p>In production this layer becomes: an IndicTrans-style transliteration model instead of
+          a word dictionary, multilingual embeddings for semantic recall across scripts,
+          learned-to-rank trained on click/conversion logs, spell-correction from query logs,
+          and per-language evaluation sets far larger than 20 queries — the pattern behind
+          +22% regional search success in production.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Built by <a href="https://kushrj.github.io">Kush Jain</a> · Data Scientist — GenAI, search/NLP, reporting automation.</p>
+      <p><a href="https://github.com/KushRJ/bharatsearch">Source on GitHub</a> · MIT licensed</p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
